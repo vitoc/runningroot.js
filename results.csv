@@ -1,0 +1,13 @@
+﻿date,version,strategy,opening,run,seconds,play_seconds,completed,misses,stucks
+2026-12-14,chase-v1,chase.js,off,1,36.0,,True,0,
+2026-12-14,chase-v1,chase.js,off,2,47.0,,True,0,
+2026-12-14,chase-v1,chase.js,off,3,19.7,,True,1,
+2026-12-14T15:07:43,chase-v2.1,chase2.js,off,1,20.2,,True,0,1
+2026-12-14T15:09:26,chase-v2.1,chase2.js,off,2,61.6,,True,3,4
+2026-12-14T15:10:08,chase-v2.1,chase2.js,off,3,20.4,,True,0,0
+2026-12-14T15:17:14,chase-v2.2,chase2.js,on,1,55.8,50.6,True,3,11
+2026-12-14T15:18:14,chase-v2.2,chase2.js,on,2,35.3,28.4,True,2,6
+2026-12-14T15:22:49,chase-v2.2,chase2.js,on,3,180.0,169.2,False,7,79
+2026-12-14,chase-v3-wip,chase3.js,off,1,7.8,7.8,True,0,1
+2026-12-14,chase-v3-wip,chase3.js,off,2,,,False,0,0
+2026-12-14,chase-v3-wip,chase3.js,off,3,5.1,5.1,True,0,0
