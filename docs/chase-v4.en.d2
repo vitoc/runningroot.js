@@ -1,0 +1,121 @@
+# Running Root - chase v4, English version
+# Render: https://play.d2lang.com  or  `d2 docs/chase-v4.en.d2 docs/chase-v4.en.svg`
+
+direction: right
+
+title: |md
+  # Running Root: chase v4
+  The bot only sees **what is in front of it**: no map, no known spawn points.
+| {near: top-center}
+
+classes: {
+  step: {style: {fill: "#E8F1FB"; stroke: "#2B6CB0"; border-radius: 8}}
+  decision: {shape: diamond; style: {fill: "#FFF7E0"; stroke: "#B7791F"}}
+  done: {shape: oval; style: {fill: "#E6F6EA"; stroke: "#2F855A"; bold: true}}
+  info: {style: {fill: "#F4F4F5"; stroke: "#71717A"; stroke-dash: 3}}
+  warn: {style: {fill: "#FDECEC"; stroke: "#C53030"}}
+}
+
+# ---------------------------------------------------------------
+# 1) What the bot can see
+# ---------------------------------------------------------------
+input: "Input: game data (JSON log)" {
+  class: info
+  direction: down
+  fov: |md
+    **Vision cone**
+    - Range 420 px, width +/-63 deg
+    - Only ahead, in the facing direction
+  |
+  target: |md
+    **Target**
+    - `direction`: angle **relative to facing**
+    - `distance`, `name`, `type`
+  |
+  quiet: |md
+    **Logs only on change**
+    Nothing moving = no new frames
+    (the last frame is still valid)
+  |
+}
+
+# ---------------------------------------------------------------
+# 2) Game rules learned
+# ---------------------------------------------------------------
+rules: "Game rules (learned)" {
+  class: info
+  direction: down
+  egg: "🥚 Eggs for the first 3 s: can't be caught, don't move"
+  clock: "⏱ Game clock starts at 2 s, then +1 per second"
+  move: "🚶 Walk 300 px/s per axis; diagonal walking is faster"
+  slide: "⚠️ Slide (Z) = ~400 px dash, can't stop or catch → not used" {class: warn}
+  catch: "🫳 Catch: within ~18 px + facing the chicken's main axis + press X"
+  peck: "🐔 Wrong facing while close → you get pecked" {class: warn}
+  all: "🏁 Catch **every** chicken to finish the level"
+}
+
+# ---------------------------------------------------------------
+# 3) Strategy flow
+# ---------------------------------------------------------------
+flow: "Strategy flow" {
+  direction: down
+
+  start: "START: one tap up to wake the game\n(wait for the first frame)" {class: step}
+  scan: "SCAN 360°\nTap ↑ → ↓ ← (4 taps)\nPin buildings = own map" {class: step}
+  explore: "EXPLORE (egg window)\n0.3 s diagonal legs toward what was seen\nscan every 2 legs, blocked → go sideways\nuntil deadline = hatch − walk-back time" {class: step}
+  known: "Any chicken\nlocation known?" {class: decision}
+  park: "PARK next to the nearest chicken\nuse live distance from frames\n≤40 px: no diagonal (avoid pecks)" {class: step}
+  face: "Face the chicken\n(main axis)" {class: step}
+  hatch: "Hatched?\n(~3 s after load)" {class: decision}
+  grab: "GRAB: press X\nevery ~90 ms near hatch time" {class: step}
+  check: "Next frame (same facing, no move):\nchicken gone?" {class: decision}
+  next: "Another chicken\nlocation known?" {class: decision}
+  go: "GO: diagonal to close both axes,\nthen straight in on one axis\nblocked → sidestep" {class: step}
+  spiral: "SPIRAL SEARCH\nexpanding legs 0.5 → 1 → 1.5 s\nscan at every corner" {class: step}
+  completed: "LEVEL COMPLETE 🎉" {class: done}
+
+  start -> scan -> explore -> known
+  known -> park: "yes"
+  known -> spiral: "no"
+  spiral -> known: "found"
+  park -> face -> hatch
+  hatch -> grab: "yes"
+  hatch -> grab: "almost (≥2.7 s)" {style.stroke-dash: 3}
+  grab -> check
+  check -> grab: "still there → retry"
+  check -> next: "caught ✅"
+  next -> go: "yes"
+  next -> spiral: "unknown"
+  go -> face: "within ~18 px"
+  check -> completed: "last one" {style.stroke: "#2F855A"}
+}
+
+input -> flow.scan: "perceive()" {style.stroke-dash: 4}
+rules -> flow.park: "rules shape the design" {style.stroke-dash: 4}
+
+# ---------------------------------------------------------------
+# 4) Timeline vs game clock
+# ---------------------------------------------------------------
+timeline: "Timeline (from level load). Goal: finish before ~6 s = 3s" {
+  direction: right
+  t0: "0.0 s\nscan + explore" {class: step}
+  t1: "~1.5 s\npark next to Chicken" {class: step}
+  t2: "2.0 s\n⏱ clock starts" {class: info}
+  t3: "~3.0 s\n🥚→🐔 hatch + grab" {class: step}
+  t4: "~4.6 s\ngrab Chicken2" {class: step}
+  t5: "Game shows\nTime played: 3s" {class: done}
+  t0 -> t1 -> t2 -> t3 -> t4 -> t5
+}
+
+# ---------------------------------------------------------------
+# 5) Results
+# ---------------------------------------------------------------
+results: ||md
+  ## Results (game clock)
+  | Approach | Time played |
+  |---|---|
+  | v4 | **3s** best, 5/5 finished |
+  | v4.1 | **3s** best (screenshot), 4/5 finished |
+  | v1 / v2 (spiral search) | ~15–55s |
+  | Theory (no map) | **2s** |
+|| {near: bottom-center}

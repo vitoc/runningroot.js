@@ -1,0 +1,121 @@
+# Running Root - chase v4 / กลยุทธ์จับไก่ chase v4
+# Render: https://play.d2lang.com  or  `d2 docs/chase-v4.d2 docs/chase-v4.svg`
+
+direction: right
+
+title: |md
+  # Running Root: chase v4
+  บอทเห็นแค่ **สิ่งที่อยู่ตรงหน้า** - ไม่มีแผนที่, ไม่รู้จุดเกิดไก่
+| {near: top-center}
+
+classes: {
+  step: {style: {fill: "#E8F1FB"; stroke: "#2B6CB0"; border-radius: 8}}
+  decision: {shape: diamond; style: {fill: "#FFF7E0"; stroke: "#B7791F"}}
+  done: {shape: oval; style: {fill: "#E6F6EA"; stroke: "#2F855A"; bold: true}}
+  info: {style: {fill: "#F4F4F5"; stroke: "#71717A"; stroke-dash: 3}}
+  warn: {style: {fill: "#FDECEC"; stroke: "#C53030"}}
+}
+
+# ---------------------------------------------------------------
+# 1) What the bot can see / ข้อมูลที่บอทได้
+# ---------------------------------------------------------------
+input: "Input: ข้อมูลจากเกม (JSON log)" {
+  class: info
+  direction: down
+  fov: |md
+    **Vision cone / กรวยมองเห็น**
+    - ระยะ 420 px, กว้าง ±63°
+    - เห็นแค่ข้างหน้าตามทิศที่หัน
+  |
+  target: |md
+    **Target**
+    - `direction`: มุม **เทียบกับทิศที่หัน** (relative)
+    - `distance`, `name`, `type`
+  |
+  quiet: |md
+    **Log only on change**
+    ไม่มีอะไรขยับ = เกมเงียบ
+    (เฟรมล่าสุดยังใช้ได้)
+  |
+}
+
+# ---------------------------------------------------------------
+# 2) Game rules learned / กติกาเกมที่เรียนรู้มา
+# ---------------------------------------------------------------
+rules: "Game rules / กติกาเกม" {
+  class: info
+  direction: down
+  egg: "🥚 ไข่ 3 วิแรก: จับไม่ได้, ไก่ไม่ขยับ"
+  clock: "⏱ Game clock เริ่มวินาทีที่ 2 แล้ว +1/วิ"
+  move: "🚶 Walk 300 px/s ต่อแกน, เดินเฉียงได้ (เร็วกว่า)"
+  slide: "⚠️ Slide (Z) = พุ่ง ~400 px หยุดไม่ได้, จับไม่ได้ → ไม่ใช้" {class: warn}
+  catch: "🫳 Catch: ใกล้ ≤18 px + หันตรงแกนหลักไปที่ไก่ + กด X"
+  peck: "🐔 หันผิดตอนอยู่ใกล้ → โดนจิก" {class: warn}
+  all: "🏁 ต้องจับ **ทุกตัว** ถึงจะจบด่าน"
+}
+
+# ---------------------------------------------------------------
+# 3) Strategy flow / ขั้นตอนของบอท
+# ---------------------------------------------------------------
+flow: "Strategy flow / ขั้นตอน" {
+  direction: down
+
+  start: "Start: กดขึ้น 1 ครั้งปลุกเกม\n(รอเฟรมแรก)" {class: step}
+  scan: "SCAN 360°\nหัน ↑ → ↓ ← (4 taps)\nปักหมุดตึก = แผนที่ของตัวเอง" {class: step}
+  explore: "EXPLORE (ช่วงไข่)\nเดินเฉียง 1 ช่วงยาว 0.5 วิ\nไปทางกลุ่มของที่เห็น แล้ว SCAN อีกรอบ" {class: step}
+  known: "รู้ตำแหน่งไก่\nอย่างน้อย 1 ตัว?" {class: decision}
+  park: "PARK: ไปยืนข้างไก่ที่ใกล้สุด\nใช้ระยะจริงจากเฟรม\n≤40 px ห้ามเดินเฉียง (กันโดนจิก)" {class: step}
+  face: "หันหน้าเข้าหาไก่\n(แกนหลัก)" {class: step}
+  hatch: "ไข่ฟักแล้ว?\n(~3 วิหลังโหลด)" {class: decision}
+  grab: "GRAB: กด X\nทุก ~90 ms ช่วงใกล้ฟัก" {class: step}
+  check: "เฟรมถัดไป (หันทิศเดิม, ไม่ได้ขยับ)\nไก่หายไป?" {class: decision}
+  next: "ยังเหลือไก่\nที่รู้ตำแหน่ง?" {class: decision}
+  go: "GO: เดินเฉียงลดทั้ง 2 แกน\nแล้วเข้าหาด้วยแกนเดียว\nติดตึก → เดินเลี่ยงด้านข้าง" {class: step}
+  spiral: "SPIRAL SEARCH\nก้นหอยขยาย 0.5 → 1 → 1.5 วิ\nSCAN ทุกมุมเลี้ยว" {class: step}
+  completed: "LEVEL COMPLETE 🎉" {class: done}
+
+  start -> scan -> explore -> known
+  known -> park: "ใช่ / yes"
+  known -> spiral: "ไม่ / no"
+  spiral -> known: "เจอไก่ / found"
+  park -> face -> hatch
+  hatch -> grab: "ใช่"
+  hatch -> grab: "ใกล้แล้ว (≥2.7 วิ)" {style.stroke-dash: 3}
+  grab -> check
+  check -> grab: "ยังอยู่ → ลองใหม่ (retry)"
+  check -> next: "จับได้ ✅"
+  next -> go: "ใช่"
+  next -> spiral: "ไม่รู้ / unknown"
+  go -> face: "ถึงระยะ ≤18 px"
+  check -> completed: "ตัวสุดท้าย / last one" {style.stroke: "#2F855A"}
+}
+
+input -> flow.scan: "perceive()" {style.stroke-dash: 4}
+rules -> flow.park: "ใช้กติกาออกแบบ" {style.stroke-dash: 4}
+
+# ---------------------------------------------------------------
+# 4) Timeline vs game clock / เส้นเวลาเทียบนาฬิกาเกม
+# ---------------------------------------------------------------
+timeline: "Timeline (นับจากโหลดเสร็จ) - เป้า: จบก่อน 6.0 วิ = 3s" {
+  direction: right
+  t0: "0.0 วิ\nscan + explore" {class: step}
+  t1: "~1.5 วิ\npark ข้าง Chicken" {class: step}
+  t2: "2.0 วิ\n⏱ clock เริ่ม" {class: info}
+  t3: "~3.0 วิ\n🥚→🐔 ฟัก + grab" {class: step}
+  t4: "~4.6 วิ\ngrab Chicken2" {class: step}
+  t5: "เกมแสดง\nTime played: 3s" {class: done}
+  t0 -> t1 -> t2 -> t3 -> t4 -> t5
+}
+
+# ---------------------------------------------------------------
+# 5) Results / ผลลัพธ์
+# ---------------------------------------------------------------
+results: ||md
+  ## Results / ผลลัพธ์ (game clock)
+  | แบบ | Time played |
+  |---|---|
+  | v4 | **3s** best, 5/5 จบเกม |
+  | v4.1 | **3s** best (screenshot), 4/5 จบเกม |
+  | v1 / v2 (spiral search) | ~15–55s |
+  | ทฤษฎี (ไม่ใช้แผนที่) | **2s** |
+|| {near: bottom-center}
